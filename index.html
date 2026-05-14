@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>傳說對決 - 網頁版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+        header {
+            width: 100%;
+            padding: 15px 30px;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #ffd700;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 10px #ffd700;
+        }
+        .game-info {
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+        }
+        #gameContainer {
+            position: relative;
+            margin: 20px;
+            border: 3px solid #ffd700;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(255,215,0,0.3);
+        }
+        #gameCanvas {
+            display: block;
+            background: #2d5a27;
+        }
+        .controls {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            display: flex;
+            gap: 10px;
+        }
+        .skill-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            border: 2px solid #fff;
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .skill-btn:hover {
+            transform: scale(1.1);
+            border-color: #ffd700;
+        }
+        .skill-btn.active {
+            border-color: #00ff00;
+            box-shadow: 0 0 15px #00ff00;
+        }
+        .skill-btn.q { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .skill-btn.w { background: linear-gradient(135deg, #3498db, #2980b9); }
+        .skill-btn.e { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+        .skill-btn.r { background: linear-gradient(135deg, #ffd700, #ff8c00); }
+        
+        .stats {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .hp-bar {
+            width: 200px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .hp-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e74c3c, #c0392b);
+            transition: width 0.3s;
+        }
+        .mp-bar {
+            width: 200px;
+            height: 15px;
+            background: #333;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .mp-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3498db, #2980b9);
+            transition: width 0.3s;
+        }
+        
+        .minimap {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 150px;
+            height: 150px;
+            border: 2px solid #ffd700;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.8);
+        }
+        
+        .chat {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            width: 250px;
+            height: 120px;
+            background: rgba(0,0,0,0.8);
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 12px;
+            overflow-y: auto;
+        }
+        
+        .instructions {
+            position: absolute;
+            bottom: 80px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">⚔️ 傳說對決</div>
+        <div class="game-info">
+            <span>💰 金幣: <span id="gold">0</span></span>
+            <span>🛡️ 等級: <span id="level">1</span></span>
+            <span>⚔️ 戰績: <span id="score">0/0/0</span></span>
+        </div>
+    </header>
+    
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="1024" height="768"></canvas>
+        
+        <div class="stats">
+            <div>❤️ 生命: <span id="hpText">100/100</span></div>
+            <div class="hp-bar"><div class="hp-fill" id="hpBar" style="width: 100%"></div></div>
+            <div style="margin-top: 8px;">💧 魔法: <span id="mpText">100/100</span></div>
+            <div class="mp-bar"><div class="mp-fill" id="mpBar" style="width: 100%"></div></div>
+        </div>
+        
+        <canvas class="minimap" id="minimap" width="150" height="150"></canvas>
+        
+        <div class="controls">
+            <button class="skill-btn q" onclick="useSkill('q')">Q<br>技能1</button>
+            <button class="skill-btn w" onclick="useSkill('w')">W<br>技能2</button>
+            <button class="skill-btn e" onclick="useSkill('e')">E<br>技能3</button>
+            <button class="skill-btn r" onclick="useSkill('r')">R<br>大招</button>
+        </div>
+        
+        <div class="instructions">
+            <b>操作說明:</b><br>
+            WASD / 方向鍵 - 移動<br>
+            點擊敵方 - 攻擊<br>
+            QWER - 技能<br>
+            數字鍵 - 購買道具
+        </div>
+        
+        <div class="chat" id="chat">
+            <div style="color: #ffd700;">🏆 歡迎來到傳說對決網頁版!</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const miniCanvas = document.getElementById('minimap');
+        const miniCtx = miniCanvas.getContext('2d');
+        
+        const MAP_WIDTH = 1024;
+        const MAP_HEIGHT = 1024;
+        const TILE_SIZE = 50;
+        const VIEW_WIDTH = 1024;
+        const VIEW_HEIGHT = 768;
+        
+        let camera = { x: 0, y: 0 };
+        let keys = {};
+        let mousePos = { x: 0, y: 0 };
+        let selectedTarget = null;
+        
+        const gameState = {
+            gold: 0,
+            level: 1,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
+            time: 0
+        };
+        
+        const hero = {
+            x: 512,
+            y: 800,
+            width: 30,
+            height: 30,
+            speed: 4,
+            hp: 100,
+            maxHp: 100,
+            mp: 100,
+            maxMp: 100,
+            damage: 20,
+            range: 80,
+            color: '#3498db',
+            team: 'blue',
+            level: 1,
+            exp: 0,
+            skills: { q: { cd: 0, maxCd: 5 }, w: { cd: 0, maxCd: 8 }, e: { cd: 0, maxCd: 6 }, r: { cd: 0, maxCd: 60 } }
+        };
+        
+        const towers = [
+            { x: 512, y: 100, hp: 500, maxHp: 500, team: 'blue', type: 'tower' },
+            { x: 150, y: 250, hp: 500, maxHp: 500, team: 'blue', type: 'tower' },
+            { x: 874, y: 250, hp: 500, maxHp: 500, team: 'blue', type: 'tower' },
+            { x: 512, y: 924, hp: 500, maxHp: 500, team: 'red', type: 'tower' },
+            { x: 150, y: 774, hp: 500, maxHp: 500, team: 'red', type: 'tower' },
+            { x: 874, y: 774, hp: 500, maxHp: 500, team: 'red', type: 'tower' }
+        ];
+        
+        const bases = [
+            { x: 512, y: 50, hp: 1000, maxHp: 1000, team: 'blue', type: 'base' },
+            { x: 512, y: 974, hp: 1000, maxHp: 1000, team: 'red', type: 'base' }
+        ];
+        
+        const jungleCamps = [
+            { x: 250, y: 450, team: 'neutral', type: 'jungle', hp: 200, maxHp: 200, damage: 30, name: '藍區野怪' },
+            { x: 774, y: 450, team: 'neutral', type: 'jungle', hp: 200, maxHp: 200, damage: 30, name: '紅區野怪' },
+            { x: 250, y: 574, team: 'neutral', type: 'jungle', hp: 200, maxHp: 200, damage: 30, name: '藍區野怪' },
+            { x: 774, y: 574, team: 'neutral', type: 'jungle', hp: 200, maxHp: 200, damage: 30, name: '紅區野怪' }
+        ];
+        
+        let enemies = [];
+        let minions = [];
+        let projectiles = [];
+        let effects = [];
+        
+        function spawnMinions() {
+            for (let i = 0; i < 3; i++) {
+                minions.push({
+                    x: 487 + Math.random() * 50,
+                    y: 900,
+                    width: 20,
+                    height: 20,
+                    speed: 1.5,
+                    hp: 60,
+                    maxHp: 60,
+                    damage: 10,
+                    team: 'red',
+                    type: 'minion'
+                });
+                minions.push({
+                    x: 487 + Math.random() * 50,
+                    y: 124,
+                    width: 20,
+                    height: 20,
+                    speed: 1.5,
+                    hp: 60,
+                    maxHp: 60,
+                    damage: 10,
+                    team: 'blue',
+                    type: 'minion'
+                });
+            }
+        }
+        
+        function spawnEnemy() {
+            const types = [
+                { name: '刺客', hp: 80, damage: 25, speed: 5, color: '#e74c3c' },
+                { name: '戰士', hp: 120, damage: 20, speed: 3, color: '#8e44ad' },
+                { name: '法師', hp: 60, damage: 35, speed: 2.5, color: '#9b59b6' }
+            ];
+            const type = types[Math.floor(Math.random() * types.length)];
+            enemies.push({
+                x: 200 + Math.random() * 624,
+                y: 200 + Math.random() * 200,
+                width: 25,
+                height: 25,
+                speed: type.speed,
+                hp: type.hp,
+                maxHp: type.hp,
+                damage: type.damage,
+                color: type.color,
+                team: 'red',
+                type: 'enemy',
+                name: type.name
+            });
+        }
+        
+        function spawnJungle() {
+            jungleCamps.forEach((camp, idx) => {
+                if (camp.hp <= 0) {
+                    setTimeout(() => {
+                        camp.hp = camp.maxHp;
+                        addChat(`🟢 ${camp.name} 已重生!`);
+                    }, 10000);
+                }
+            });
+        }
+        
+        function updateCamera() {
+            camera.x = hero.x - VIEW_WIDTH / 2;
+            camera.y = hero.y - VIEW_HEIGHT / 2;
+            
+            camera.x = Math.max(0, Math.min(MAP_WIDTH - VIEW_WIDTH, camera.x));
+            camera.y = Math.max(0, Math.min(MAP_HEIGHT - VIEW_HEIGHT, camera.y));
+        }
+        
+        function drawMap() {
+            ctx.fillStyle = '#2d5a27';
+            ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+            
+            const startX = Math.floor(camera.x / TILE_SIZE) * TILE_SIZE;
+            const startY = Math.floor(camera.y / TILE_SIZE) * TILE_SIZE;
+            
+            for (let i = startX; i < startX + VIEW_WIDTH + TILE_SIZE; i += TILE_SIZE) {
+                for (let j = startY; j < startY + VIEW_HEIGHT + TILE_SIZE; j += TILE_SIZE) {
+                    if ((i + j) % (TILE_SIZE * 2) === 0) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                        ctx.fillRect(i - camera.x, j - camera.y, TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            }
+            
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(462 - camera.x, 0 - camera.y, 100, 150);
+            ctx.fillRect(462 - camera.y, 874 - camera.y, 100, 150);
+            
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(462 - camera.x, 0 - camera.y, 100, 150);
+            ctx.strokeRect(462 - camera.x, 874 - camera.y, 100, 150);
+            
+            ctx.strokeStyle = '#1a472a';
+            ctx.lineWidth = 8;
+            
+            ctx.beginPath();
+            ctx.moveTo(512 - camera.x, 150 - camera.y);
+            ctx.lineTo(512 - camera.x, 874 - camera.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(150 - camera.x, 150 - camera.y);
+            ctx.lineTo(150 - camera.x, 450 - camera.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(874 - camera.x, 150 - camera.y);
+            ctx.lineTo(874 - camera.x, 450 - camera.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(150 - camera.x, 450 - camera.y);
+            ctx.lineTo(400 - camera.x, 512 - camera.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(874 - camera.x, 450 - camera.y);
+            ctx.lineTo(624 - camera.x, 512 - camera.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(400 - camera.x, 512 - camera.y);
+            ctx.lineTo(400 - camera.x, 874 - camera.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(624 - camera.x, 512 - camera.y);
+            ctx.lineTo(624 - camera.x, 874 - camera.y);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(200 - camera.x, 400 - camera.y, 100, 100);
+            ctx.fillRect(724 - camera.x, 400 - camera.y, 100, 100);
+            
+            ctx.strokeStyle = '#006400';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(200 - camera.x, 400 - camera.y, 100, 100);
+            ctx.strokeRect(724 - camera.x, 400 - camera.y, 100, 100);
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('藍區', 250 - camera.x, 455 - camera.y);
+            ctx.fillText('紅區', 774 - camera.x, 455 - camera.y);
+            
+            ctx.fillStyle = '#4169E1';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚔️', 512 - camera.x, 80 - camera.y);
+            ctx.fillText('🏰', 512 - camera.x, 950 - camera.y);
+            
+            ctx.font = '14px Arial';
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillText('上路', 150 - camera.x, 200 - camera.y);
+            ctx.fillText('中路', 512 - camera.x, 512 - camera.y);
+            ctx.fillText('下路', 874 - camera.x, 750 - camera.y);
+        }
+        
+        function drawEntities() {
+            [...towers, ...bases, ...minions, ...enemies, ...jungleCamps].forEach(entity => {
+                const isEnemy = entity.team !== hero.team && entity.team !== 'neutral';
+                const color = entity.color || (isEnemy ? '#e74c3c' : entity.team === 'neutral' ? '#228B22' : '#3498db');
+                
+                const screenX = entity.x - camera.x;
+                const screenY = entity.y - camera.y;
+                
+                if (screenX < -50 || screenX > VIEW_WIDTH + 50 || screenY < -50 || screenY > VIEW_HEIGHT + 50) return;
+                
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                if (entity.type === 'tower') {
+                    ctx.fillRect(screenX - 20, screenY - 25, 40, 50);
+                    ctx.fillStyle = '#ffd700';
+                    ctx.fillRect(screenX - 5, screenY - 35, 10, 15);
+                } else if (entity.type === 'base') {
+                    ctx.fillRect(screenX - 30, screenY - 35, 60, 70);
+                } else if (entity.type === 'jungle') {
+                    ctx.arc(screenX, screenY, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 10px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('野', screenX, screenY + 4);
+                } else {
+                    ctx.arc(screenX, screenY, entity.width / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                if (entity.hp < entity.maxHp) {
+                    ctx.fillStyle = '#333';
+                    ctx.fillRect(screenX - 20, screenY - 40, 40, 6);
+                    ctx.fillStyle = isEnemy ? '#e74c3c' : entity.team === 'neutral' ? '#228B22' : '#2ecc71';
+                    ctx.fillRect(screenX - 20, screenY - 40, 40 * (entity.hp / entity.maxHp), 6);
+                }
+            });
+            
+            const heroScreenX = hero.x - camera.x;
+            const heroScreenY = hero.y - camera.y;
+            
+            ctx.fillStyle = hero.color;
+            ctx.beginPath();
+            ctx.arc(heroScreenX, heroScreenY, hero.width / 2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('英雄', heroScreenX, heroScreenY + 4);
+            
+            if (hero.hp < hero.maxHp) {
+                ctx.fillStyle = '#333';
+                ctx.fillRect(heroScreenX - 25, heroScreenY - 30, 50, 8);
+                ctx.fillStyle = '#e74c3c';
+                ctx.fillRect(heroScreenX - 25, heroScreenY - 30, 50 * (hero.hp / hero.maxHp), 8);
+            }
+        }
+        
+        function drawProjectiles() {
+            projectiles.forEach(proj => {
+                const screenX = proj.x - camera.x;
+                const screenY = proj.y - camera.y;
+                
+                if (screenX < 0 || screenX > VIEW_WIDTH || screenY < 0 || screenY > VIEW_HEIGHT) return;
+                
+                ctx.fillStyle = proj.color || '#ffff00';
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+        
+        function drawEffects() {
+            effects.forEach(eff => {
+                const screenX = eff.x - camera.x;
+                const screenY = eff.y - camera.y;
+                
+                if (screenX < -eff.radius || screenX > VIEW_WIDTH + eff.radius || 
+                    screenY < -eff.radius || screenY > VIEW_HEIGHT + eff.radius) return;
+                
+                ctx.fillStyle = eff.color;
+                ctx.globalAlpha = eff.alpha;
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, eff.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            });
+        }
+        
+        function drawMinimap() {
+            miniCtx.fillStyle = '#1a472a';
+            miniCtx.fillRect(0, 0, 150, 150);
+            
+            const scale = 150 / MAP_WIDTH;
+            
+            [...towers, ...bases].forEach(entity => {
+                miniCtx.fillStyle = entity.team === 'blue' ? '#3498db' : '#e74c3c';
+                miniCtx.fillRect(entity.x * scale - 3, entity.y * scale - 3, 6, 6);
+            });
+            
+            jungleCamps.forEach(camp => {
+                if (camp.hp > 0) {
+                    miniCtx.fillStyle = '#228B22';
+                    miniCtx.fillRect(camp.x * scale - 2, camp.y * scale - 2, 4, 4);
+                }
+            });
+            
+            minions.forEach(minion => {
+                miniCtx.fillStyle = minion.team === 'blue' ? '#85c1e9' : '#f1948a';
+                miniCtx.fillRect(minion.x * scale - 1, minion.y * scale - 1, 2, 2);
+            });
+            
+            enemies.forEach(enemy => {
+                miniCtx.fillStyle = '#e74c3c';
+                miniCtx.fillRect(enemy.x * scale - 2, enemy.y * scale - 2, 4, 4);
+            });
+            
+            miniCtx.fillStyle = '#ffd700';
+            miniCtx.beginPath();
+            miniCtx.arc(hero.x * scale, hero.y * scale, 4, 0, Math.PI * 2);
+            miniCtx.fill();
+            
+            miniCtx.strokeStyle = '#fff';
+            miniCtx.lineWidth = 1;
+            miniCtx.strokeRect(camera.x * scale, camera.y * scale, VIEW_WIDTH * scale, VIEW_HEIGHT * scale);
+        }
+        
+        function updateHero() {
+            let dx = 0, dy = 0;
+            
+            if (keys['w'] || keys['arrowup']) dy = -1;
+            if (keys['s'] || keys['arrowdown']) dy = 1;
+            if (keys['a'] || keys['arrowleft']) dx = -1;
+            if (keys['d'] || keys['arrowright']) dx = 1;
+            
+            if (dx !== 0 || dy !== 0) {
+                const len = Math.sqrt(dx * dx + dy * dy);
+                hero.x += (dx / len) * hero.speed;
+                hero.y += (dy / len) * hero.speed;
+            }
+            
+            hero.x = Math.max(20, Math.min(MAP_WIDTH - 20, hero.x));
+            hero.y = Math.max(20, Math.min(MAP_HEIGHT - 20, hero.y));
+            
+            Object.keys(hero.skills).forEach(key => {
+                if (hero.skills[key].cd > 0) hero.skills[key].cd -= 1/60;
+            });
+            
+            updateCamera();
+        }
+        
+        function findTarget() {
+            let targets = [...towers, ...bases, ...minions, ...enemies, ...jungleCamps];
+            let closest = null;
+            let closestDist = hero.range;
+            
+            targets.forEach(target => {
+                const dist = Math.sqrt((target.x - hero.x) ** 2 + (target.y - hero.y) ** 2);
+                if (dist < closestDist && target.team !== hero.team && target.hp > 0) {
+                    closest = target;
+                    closestDist = dist;
+                }
+            });
+            
+            return closest;
+        }
+        
+        function updateEntities() {
+            minions.forEach((minion, idx) => {
+                let target = findNearestTarget(minion);
+                if (target) {
+                    const dist = Math.sqrt((target.x - minion.x) ** 2 + (target.y - minion.y) ** 2);
+                    if (dist > 30) {
+                        const dx = (target.x - minion.x) / dist;
+                        const dy = (target.y - minion.y) / dist;
+                        minion.x += dx * minion.speed;
+                        minion.y += dy * minion.speed;
+                    } else if (Math.random() < 0.02) {
+                        attack(minion, target);
+                    }
+                }
+            });
+            
+            enemies.forEach((enemy, idx) => {
+                const dist = Math.sqrt((hero.x - enemy.x) ** 2 + (hero.y - enemy.y) ** 2);
+                if (dist > 40) {
+                    const dx = (hero.x - enemy.x) / dist;
+                    const dy = (hero.y - enemy.y) / dist;
+                    enemy.x += dx * enemy.speed;
+                    enemy.y += dy * enemy.speed;
+                } else if (Math.random() < 0.03) {
+                    attack(enemy, hero);
+                    addChat(`${enemy.name} 攻擊了你!`);
+                }
+            });
+            
+            projectiles.forEach((proj, idx) => {
+                proj.x += proj.vx;
+                proj.y += proj.vy;
+                proj.life--;
+                
+                if (proj.life <= 0) {
+                    projectiles.splice(idx, 1);
+                }
+            });
+            
+            effects.forEach((eff, idx) => {
+                eff.radius += 2;
+                eff.alpha -= 0.05;
+                if (eff.alpha <= 0) {
+                    effects.splice(idx, 1);
+                }
+            });
+        }
+        
+        function findNearestTarget(entity) {
+            let targets = [...towers, ...bases, ...minions, ...enemies, ...jungleCamps, hero];
+            let closest = null;
+            let closestDist = 200;
+            
+            targets.forEach(target => {
+                if (target.team !== entity.team && target !== entity && target.hp > 0) {
+                    const dist = Math.sqrt((target.x - entity.x) ** 2 + (target.y - entity.y) ** 2);
+                    if (dist < closestDist) {
+                        closest = target;
+                        closestDist = dist;
+                    }
+                }
+            });
+            
+            return closest;
+        }
+        
+        function attack(attacker, target) {
+            target.hp -= attacker.damage;
+            
+            projectiles.push({
+                x: attacker.x,
+                y: attacker.y,
+                vx: (target.x - attacker.x) * 0.1,
+                vy: (target.y - attacker.y) * 0.1,
+                life: 20,
+                color: attacker.team === 'blue' ? '#3498db' : '#e74c3c'
+            });
+            
+            if (target.hp <= 0) {
+                if (target === hero) {
+                    gameState.deaths++;
+                    addChat('💀 你被擊殺了!');
+                    respawnHero();
+                } else if (target.type === 'enemy') {
+                    gameState.kills++;
+                    gameState.gold += 50;
+                    const idx = enemies.indexOf(target);
+                    if (idx > -1) enemies.splice(idx, 1);
+                    addChat(`✅ 擊殺了 ${target.name}! +50金幣`);
+                    setTimeout(spawnEnemy, 3000);
+                } else if (target.type === 'minion') {
+                    gameState.gold += 20;
+                    const idx = minions.indexOf(target);
+                    if (idx > -1) minions.splice(idx, 1);
+                    setTimeout(() => {
+                        minions.push({
+                            x: 487 + Math.random() * 50,
+                            y: target.team === 'blue' ? 124 : 900,
+                            width: 20,
+                            height: 20,
+                            speed: 1.5,
+                            hp: 60,
+                            maxHp: 60,
+                            damage: 10,
+                            team: target.team,
+                            type: 'minion'
+                        });
+                    }, 5000);
+                } else if (target.type === 'tower') {
+                    gameState.gold += 100;
+                    const idx = towers.indexOf(target);
+                    if (idx > -1) towers.splice(idx, 1);
+                    addChat('🗼 摧毀了一座防禦塔! +100金幣');
+                } else if (target.type === 'jungle') {
+                    gameState.gold += 80;
+                    addChat(`🟢 擊殺了 ${target.name}! +80金幣`);
+                }
+            }
+            
+            updateStats();
+        }
+        
+        function respawnHero() {
+            hero.x = 512;
+            hero.y = 800;
+            hero.hp = hero.maxHp;
+            hero.mp = hero.maxMp;
+        }
+        
+        function updateStats() {
+            document.getElementById('gold').textContent = gameState.gold;
+            document.getElementById('level').textContent = hero.level;
+            document.getElementById('score').textContent = `${gameState.kills}/${gameState.deaths}/${gameState.assists}`;
+            document.getElementById('hpText').textContent = `${Math.floor(hero.hp)}/${hero.maxHp}`;
+            document.getElementById('mpText').textContent = `${Math.floor(hero.mp)}/${hero.maxMp}`;
+            document.getElementById('hpBar').style.width = `${(hero.hp / hero.maxHp) * 100}%`;
+            document.getElementById('mpBar').style.width = `${(hero.mp / hero.maxMp) * 100}%`;
+        }
+        
+        function addChat(msg) {
+            const chat = document.getElementById('chat');
+            const div = document.createElement('div');
+            div.style.marginTop = '5px';
+            div.innerHTML = msg;
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+        }
+        
+        function useSkill(skill) {
+            const skillData = hero.skills[skill];
+            if (skillData.cd > 0) {
+                addChat(`⚠️ ${skill.toUpperCase()} 技能冷卻中`);
+                return;
+            }
+            
+            const target = findTarget();
+            
+            switch(skill) {
+                case 'q':
+                    if (target) {
+                        hero.mp -= 30;
+                        target.hp -= 40;
+                        effects.push({ x: target.x, y: target.y, radius: 30, alpha: 0.8, color: '#e74c3c' });
+                        addChat('🔥 施放了 Q 技能: 火焰衝擊!');
+                    }
+                    skillData.cd = skillData.maxCd;
+                    break;
+                case 'w':
+                    hero.mp -= 25;
+                    hero.hp = Math.min(hero.maxHp, hero.hp + 30);
+                    effects.push({ x: hero.x, y: hero.y, radius: 40, alpha: 0.8, color: '#2ecc71' });
+                    addChat('💚 施放了 W 技能: 聖光庇護!');
+                    skillData.cd = skillData.maxCd;
+                    break;
+                case 'e':
+                    if (target) {
+                        hero.mp -= 35;
+                        hero.x = target.x - 50;
+                        hero.y = target.y;
+                        effects.push({ x: hero.x, y: hero.y, radius: 25, alpha: 0.8, color: '#3498db' });
+                        addChat('💨 施放了 E 技能: 閃電衝刺!');
+                    }
+                    skillData.cd = skillData.maxCd;
+                    break;
+                case 'r':
+                    if (target) {
+                        hero.mp -= 50;
+                        target.hp -= 100;
+                        for (let i = 0; i < 10; i++) {
+                            projectiles.push({
+                                x: hero.x,
+                                y: hero.y,
+                                vx: (target.x - hero.x) * 0.1 + (Math.random() - 0.5) * 10,
+                                vy: (target.y - hero.y) * 0.1 + (Math.random() - 0.5) * 10,
+                                life: 30,
+                                color: '#ffd700'
+                            });
+                        }
+                        addChat('⚡ 施放了 R 技能: 毀滅流星!');
+                    }
+                    skillData.cd = skillData.maxCd;
+                    break;
+            }
+            
+            document.querySelectorAll('.skill-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.skill-btn.${skill}`).classList.add('active');
+            setTimeout(() => {
+                document.querySelector(`.skill-btn.${skill}`).classList.remove('active');
+            }, 500);
+            
+            updateStats();
+        }
+        
+        function autoAttack() {
+            if (mousePos.x !== 0 && mousePos.y !== 0) {
+                const target = findTarget();
+                if (target && Math.random() < 0.05) {
+                    hero.mp = Math.max(0, hero.mp - 5);
+                    attack(hero, target);
+                }
+            }
+        }
+        
+        function gameLoop() {
+            ctx.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+            
+            drawMap();
+            drawEntities();
+            drawProjectiles();
+            drawEffects();
+            drawMinimap();
+            
+            updateHero();
+            updateEntities();
+            autoAttack();
+            updateStats();
+            
+            gameState.time++;
+            
+            if (gameState.time % 600 === 0) {
+                spawnMinions();
+                addChat('⚔️ 小兵已出現在三路!');
+            }
+            
+            if (gameState.time % 1800 === 0) {
+                spawnEnemy();
+                addChat('👹 野怪已重生!');
+            }
+            
+            if (gameState.time % 900 === 0) {
+                spawnJungle();
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        document.addEventListener('keydown', e => {
+            keys[e.key.toLowerCase()] = true;
+            
+            if (e.key === '1') {
+                gameState.gold += 100;
+                hero.damage += 5;
+                addChat('🗡️ 購買了攻擊寶劍! 攻擊力+5');
+            }
+            if (e.key === '2') {
+                gameState.gold += 100;
+                hero.maxHp += 20;
+                hero.hp += 20;
+                addChat('🛡️ 購買了生命護甲! 生命+20');
+            }
+            if (e.key === '3') {
+                gameState.gold += 100;
+                hero.speed += 1;
+                addChat('👢 購買了神速靴! 移速+1');
+            }
+        });
+        
+        document.addEventListener('keyup', e => {
+            keys[e.key.toLowerCase()] = false;
+        });
+        
+        canvas.addEventListener('mousemove', e => {
+            const rect = canvas.getBoundingClientRect();
+            mousePos.x = e.clientX - rect.left;
+            mousePos.y = e.clientY - rect.top;
+        });
+        
+        canvas.addEventListener('click', () => {
+            const worldX = mousePos.x + camera.x;
+            const worldY = mousePos.y + camera.y;
+            
+            const target = findTarget();
+            if (target) {
+                addChat(`🎯 選擇目標: ${target.name || target.type}`);
+            }
+        });
+        
+        spawnMinions();
+        spawnEnemy();
+        addChat('🏆 歡迎來到傳說對決網頁版!');
+        addChat('💡 使用 WASD 移動, 點擊敵人攻擊');
+        addChat('📍 藍區和紅區野怪已刷新!');
+        gameLoop();
+    </script>
+</body>
+</html>
